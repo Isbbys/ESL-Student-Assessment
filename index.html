@@ -71,6 +71,7 @@ details{background:var(--soft);padding:12px;border-radius:9px;margin:8px 0}summa
 #results .result-overview{animation:celebrationFlash .9s ease-out 1}
 @media(prefers-reduced-motion:reduce){#submitConfirm .confirm-card{animation:none}#celebrationLayer .confetti{animation-duration:1.4s}}
 
+ .cefr-tile strong{color:#2457c5;letter-spacing:.04em}
 </style>
 </head>
 <body>
@@ -120,6 +121,7 @@ details{background:var(--soft);padding:12px;border-radius:9px;margin:8px 0}summa
     <div class="result-stats">
      <div class="stat-tile"><span class="small muted">Total score</span><strong id="autoScore">— / 100</strong></div>
      <div class="stat-tile"><span class="small muted">Final score</span><strong id="finalScore">— / 100</strong></div>
+     <div class="stat-tile cefr-tile"><span class="small muted">Estimated CEFR level</span><strong id="cefrLevel">—</strong></div>
     </div>
    </div>
   </div>
@@ -380,6 +382,8 @@ function evaluateAll(){
  });
  return {total:Math.round(total*100)/100,detail};
 }
+function cefrLevel(score){return score>=90?'C2':score>=75?'C1':score>=60?'B2':score>=40?'B1':score>=20?'A2':'A1'}
+
 function gradeLabel(score){return score>=90?'Excellent':score>=75?'Good':score>=60?'Satisfactory':score>=50?'Needs improvement':'Needs significant reinforcement'}
 
 function celebrateSubmission(){
@@ -409,7 +413,7 @@ async function completeSubmission(auto=false){
  if(submitted)return;
  submitted=true;$('submitConfirm').hidden=true;clearInterval(timer);$('exam').hidden=true;$('results').hidden=false;
  studentName=$('studentNameInput').value.trim();$('resultStudentName').textContent=studentName;
- const result=evaluateAll();automatic=Number(result.total)||0;
+ const result=evaluateAll();automatic=Number(result.total)||0;const englishLevel=cefrLevel(automatic);$('cefrLevel').textContent=englishLevel;
  $('autoScore').textContent=automatic.toFixed(1).replace(/\\.0$/,'')+' / 100';
  $('finalScore').textContent=automatic.toFixed(1).replace(/\\.0$/,'')+' / 100';
  $('totalPercent').textContent=Math.round(automatic)+'%';
@@ -417,14 +421,14 @@ async function completeSubmission(auto=false){
  $('totalRing').style.setProperty('--ring',automatic>=75?'#16834b':automatic<50?'#c45137':'#2457c5');
  $('grade').textContent=gradeLabel(automatic);
  drawBreakdown(result.detail);drawCorrections();
- const history=safeRead(HISTORY_KEY,[]);history.push({name:studentName,score:automatic,detail:result.detail,date:new Date().toISOString()});try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-100)));localStorage.removeItem(DRAFT_KEY)}catch(e){}renderHistory();
+ const history=safeRead(HISTORY_KEY,[]);history.push({name:studentName,score:automatic,englishLevel,detail:result.detail,date:new Date().toISOString()});try{localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-100)));localStorage.removeItem(DRAFT_KEY)}catch(e){}renderHistory();
  $('notice').textContent=auto?'Time is up. Examination submitted.':'Examination submitted.';window.scrollTo({top:0,left:0,behavior:'smooth'});celebrateSubmission();
  const cloudStatus=$('cloudSaveStatus');
  if(!cloudClient){cloudStatus.textContent='Cloud saving is unavailable in this browser session. Your result is saved on this device; connect to the internet and use a supported browser.';cloudStatus.style.color='#a45b00';}
  else {
   cloudStatus.textContent='Sending your result securely to the teacher dashboard…';
   try {
-   const {error}=await cloudClient.from('assessment_results').insert({student_name:studentName,submitted_at:new Date().toISOString(),total_score:automatic,section_scores:result.detail,submitted_answers:answers,writing_feedback:window.writingFeedback||'',app_version:'1.1.0'});
+   const {error}=await cloudClient.from('assessment_results').insert({student_name:studentName,submitted_at:new Date().toISOString(),total_score:automatic,english_level:englishLevel,section_scores:result.detail,submitted_answers:answers,writing_feedback:window.writingFeedback||'',app_version:'1.1.0'});
    if(error)throw error;
    cloudStatus.textContent='Your result has been saved to the teacher dashboard.';cloudStatus.style.color='#16834b';
   } catch(err) { console.error('Cloud result submission failed:',err);cloudStatus.textContent='Cloud saving failed. Your result is still available on this device; please inform your teacher.';cloudStatus.style.color='#a45b00'; }
